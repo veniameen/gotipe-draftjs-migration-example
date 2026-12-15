@@ -1,0 +1,52 @@
+# Check links after a Draft.js to Tiptap migration
+
+All three examples say “🧭 See route A before Friday.” Only one still points to route A.
+
+This Node.js example checks a Draft.js raw export against a Tiptap JSON file you already have. Then it imports the Tiptap file with [GoTipe](https://gotipe.com/compare/tiptap/?utm_source=github&utm_medium=referral&utm_campaign=draftjs_migration#check-links-after-a-draftjs-to-tiptap-migration) and checks what the headless editor reads back. It cannot generate the Tiptap file for you.
+
+## Try the three cases
+
+Use Node.js 24 and npm. From the project directory run
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm run demo
+```
+
+| Tiptap file | What happened to “route A” | Expected result |
+| --- | --- | --- |
+| [kept.json](fixtures/kept.json) | Targets route A | MATCH |
+| [lost.json](fixtures/lost.json) | Plain text | REVIEW, missing link |
+| [changed.json](fixtures/changed.json) | Targets route B | REVIEW, different target |
+
+Each Tiptap file passes GoTipe validation without an import warning. Once the link has gone missing, a valid paragraph of plain text gives the importer no reason to complain. The [original Draft.js export](fixtures/draft.json) supplies the missing evidence.
+
+## Check two files locally
+
+Keep private exports outside the repository. Pass the original first, followed by the corresponding Tiptap export. Try the commands below with the sample files first.
+
+```sh
+node check.mjs fixtures/draft.json fixtures/kept.json
+node check.mjs fixtures/draft.json fixtures/lost.json
+```
+
+The second command exits with 1 on purpose. In paragraph 1, the missing link spans `[6, 13)`. Draft.js serialized the starting position as six Unicode code points. JavaScript's `indexOf("route A")` returns seven because the compass takes two UTF-16 code units. The end position is exclusive.
+
+- **0 · MATCH** means paragraph text, link coverage and the exact destination strings agree at both steps. No import warnings or unmapped fields were reported.
+- **1 · REVIEW** identifies differences by step and paragraph, or counts fields and warnings that need review. A change to the text prevents an exact range comparison in that paragraph.
+- **2 · Cannot compare** means a read, format, import or validation failure. Use two regular UTF-8 JSON files, each at most 1 MiB.
+
+Install dependencies before going offline. The check reads local files, never opens a destination, and prints counts, stages and positions. It leaves out document text, URLs and input paths. Keep originals and review the [full Tiptap import report](https://gotipe.com/docs/guides/audit-tiptap-json-before-migration/) before replacing saved documents.
+
+## Supported input
+
+Use flat Draft.js `unstyled` blocks at depth zero with `entityRanges` referencing `LINK` entries in `entityMap`. The app's destination must be in `data.url` or `data.href`. The Tiptap document must contain paragraphs with text and optional marks. A link needs `attrs.href`. Adjacent runs with the same destination count as one link even when bold splits the label. Different destinations remain separate.
+
+The comparison ignores styles, IDs, unused entities and custom metadata in the source. It does not check URL safety, follow redirects, or certify the entire migration. Nested lists, images, mentions and custom inline nodes need a separate mapping. Use plain JSON with unique keys.
+
+The fixtures came from [Draft.js 0.11.7 convertToRaw](https://draftjs.org/docs/api-reference-data-conversion/) and [Tiptap 3.35.2 getJSON](https://tiptap.dev/docs/editor/api/editor) with the [Link extension](https://tiptap.dev/docs/editor/extensions/marks/link). The [Draft.js range encoder](https://github.com/facebookarchive/draft-js/blob/main/src/model/encoding/encodeEntityRanges.js) explains the offset calculation. The checker uses the MIT packages `@gotipe/migration@0.1.1` and `@gotipe/core@0.1.6`.
+
+To report a problem, open a [GoTipe integration question](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml) with the public fixture name, Node version and exit code. Keep your exports private.
+
+[MIT license](LICENSE-MIT). Maintained by the GoTipe project. AI assisted with the example and documentation.
