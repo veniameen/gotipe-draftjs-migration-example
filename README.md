@@ -39,6 +39,18 @@ The second command exits with 1 on purpose. In paragraph 1, the missing link spa
 
 Install dependencies before going offline. The check reads local files, never opens a destination, and prints counts, stages and positions. It leaves out document text, URLs and input paths. Keep originals and review the [full Tiptap import report](https://gotipe.com/docs/guides/audit-tiptap-json-before-migration/) before replacing saved documents.
 
+## Did a particular link survive?
+
+Pick a link you remember from the original document. Create a `copies` folder next to this project. Save a copy of the Draft.js export there as `draft.json` and the Tiptap export as `tiptap.json`. From the project directory, run
+
+```sh
+node check.mjs ../copies/draft.json ../copies/tiptap.json
+```
+
+Check `links` first. It counts link ranges across the Draft.js export. A `MATCH` with `"links": 0` means both files have no links to compare. If you expected one, check the original paragraph’s `entityRanges` and the corresponding entry in `entityMap`.
+
+If the `Draft.js to Tiptap` step reports `different target`, open the reported paragraph in both files. In [changed.json](fixtures/changed.json), the words still say “route A” but `attrs.href` ends in `/b`. The Draft.js entity points to `/a`. Check which address you intended, correct the mapping if needed, then export again and rerun the comparison.
+
 ## Supported input
 
 Use flat Draft.js `unstyled` blocks at depth zero with `entityRanges` referencing `LINK` entries in `entityMap`. The app's destination must be in `data.url` or `data.href`. The Tiptap document must contain paragraphs with text and optional marks. A link needs `attrs.href`. Adjacent runs with the same destination count as one link even when bold splits the label. Different destinations remain separate.
@@ -47,6 +59,10 @@ The comparison ignores styles, IDs, unused entities and custom metadata in the s
 
 The fixtures came from [Draft.js 0.11.7 convertToRaw](https://draftjs.org/docs/api-reference-data-conversion/) and [Tiptap 3.35.2 getJSON](https://tiptap.dev/docs/editor/api/editor) with the [Link extension](https://tiptap.dev/docs/editor/extensions/marks/link). The [Draft.js range encoder](https://github.com/facebookarchive/draft-js/blob/main/src/model/encoding/encodeEntityRanges.js) explains the offset calculation. The checker uses the MIT packages `@gotipe/migration@0.1.1` and `@gotipe/core@0.1.6`.
 
-To report a problem, open a [GoTipe integration question](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml) with the public fixture name, Node version and exit code. Keep your exports private.
+## Ask for help or share a result
+
+[Open a public GitHub issue about the link check](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml&title=Draft.js%20link%20check). You can ask before installing. One sentence about your task is enough.
+
+If you tried it, say whether you used the sample or your own exports. Did the check help you find or fix the link? Keep documents, URLs, file names and paths private.
 
 [MIT license](LICENSE-MIT). Maintained by the GoTipe project. AI assisted with the example and documentation.
