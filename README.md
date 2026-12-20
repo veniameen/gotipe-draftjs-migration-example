@@ -4,6 +4,8 @@ All three examples say “🧭 See route A before Friday.” Only one still poin
 
 This Node.js example checks a Draft.js raw export against a Tiptap JSON file you already have. Then it imports the Tiptap file with [GoTipe](https://gotipe.com/compare/tiptap/?utm_source=github&utm_medium=referral&utm_campaign=draftjs_migration#check-links-after-a-draftjs-to-tiptap-migration) and checks what the headless editor reads back. It cannot generate the Tiptap file for you.
 
+If the address was already wrong in Draft.js, both files can agree. You can also [check one link against an address you trust](#check-one-link-against-an-address-you-trust).
+
 ## Try the three cases
 
 Use Node.js 24 and npm. From the project directory run
@@ -35,7 +37,7 @@ The second command exits with 1 on purpose. In paragraph 1, the missing link spa
 
 - **0 · MATCH** means paragraph text, link coverage and the exact destination strings agree at both steps. No import warnings or unmapped fields were reported.
 - **1 · REVIEW** identifies differences by step and paragraph, or counts fields and warnings that need review. A change to the text prevents an exact range comparison in that paragraph.
-- **2 · Cannot compare** means a read, format, import or validation failure. Use two regular UTF-8 JSON files, each at most 1 MiB.
+- **2 · Cannot compare** means a read, format, import or validation failure. Use regular UTF-8 JSON files, each at most 1 MiB, including the optional reference.
 
 Install dependencies before going offline. The check reads local files, never opens a destination, and prints counts, stages and positions. It leaves out document text, URLs and input paths. Keep originals and review the [full Tiptap import report](https://gotipe.com/docs/guides/audit-tiptap-json-before-migration/) before replacing saved documents.
 
@@ -51,6 +53,44 @@ Check `links` first. It counts link ranges across the Draft.js export. A `MATCH`
 
 If the `Draft.js to Tiptap` step reports `different target`, open the reported paragraph in both files. In [changed.json](fixtures/changed.json), the words still say “route A” but `attrs.href` ends in `/b`. The Draft.js entity points to `/a`. Check which address you intended, correct the mapping if needed, then export again and rerun the comparison.
 
+## Check one link against an address you trust
+
+Suppose a link should end in `?slot=4&day=Tu`. Both files store the literal string `?slot=4&amp;day=Tu`. Comparing the exports alone gives `MATCH`. An independent address lets you catch that mistake.
+
+Try the [sample reference](fixtures/expected.json) first, after installing the dependencies above.
+
+```sh
+node check.mjs fixtures/draft.json fixtures/kept.json --expect-link fixtures/expected.json
+```
+
+To see a shared mistake, make a local copy of `expected.json`, change the address to end in `/b` and pass that copy instead. Both exports still point to A. You should see `REVIEW` with three `different target` results even though `differences` is empty.
+
+For your own files, save the following as `../copies/expected.json`. Replace the values with the paragraph number, the full clickable text and the destination from a trusted source such as an approved routing table. Copying the URL from either export can repeat the very error you want to detect. Keep this file local too.
+
+```json
+{
+  "paragraph": 1,
+  "label": "route A",
+  "href": "https://example.org/routes/a"
+}
+```
+
+```sh
+node check.mjs ../copies/draft.json ../copies/tiptap.json --expect-link ../copies/expected.json
+```
+
+Read `expectedLink` in order. The three fields cover Draft.js, Tiptap and the document read back from GoTipe.
+
+| draft | tiptap | gotipe | Where to look |
+| --- | --- | --- | --- |
+| match | different target | different target | Inspect the conversion to Tiptap. |
+| different target | different target | different target | Verify the reference and the original export first. |
+| match | match | match | This link passed. Check the overall status for other changes. |
+
+Count paragraphs from 1. The label must cover exactly one linked range. Adjacent runs with the same destination count as one link. The checker compares literal strings and never visits the URL. If the label occurs twice, add `"start": 6` to the sample reference to select the occurrence at code point 6. Count from 0, including spaces. The compass emoji counts as one code point. Without a position, repeated text gives `ambiguous label` and exit code 1.
+
+A malformed reference gives exit code 2. Run `node check.mjs --help` for the field names. Keep the address inside the JSON file so it stays out of your command history.
+
 ## Supported input
 
 Use flat Draft.js `unstyled` blocks at depth zero with `entityRanges` referencing `LINK` entries in `entityMap`. The app's destination must be in `data.url` or `data.href`. The Tiptap document must contain paragraphs with text and optional marks. A link needs `attrs.href`. Adjacent runs with the same destination count as one link even when bold splits the label. Different destinations remain separate.
@@ -63,6 +103,6 @@ The fixtures came from [Draft.js 0.11.7 convertToRaw](https://draftjs.org/docs/a
 
 [Open a public GitHub issue about the link check](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml&title=Draft.js%20link%20check). You can ask before installing. One sentence about your task is enough.
 
-If you tried it, say whether you used the sample or your own exports. Did the check help you find or fix the link? Keep documents, URLs, file names and paths private.
+If you tried it, say whether you used the sample or your own exports. Which step first differed, and did you find or fix the link? Keep documents, URLs, file names and paths private.
 
 [MIT license](LICENSE-MIT). Maintained by the GoTipe project. AI assisted with the example and documentation.

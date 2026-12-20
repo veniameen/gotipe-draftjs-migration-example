@@ -2,9 +2,10 @@ import { open } from "node:fs/promises";
 import { FullPreset } from "@gotipe/core/presets";
 import { createHeadlessEditor } from "@gotipe/core/server";
 import { convertProseMirrorToGoTipe } from "@gotipe/migration";
+import { inspectLink } from "./expected-link.mjs";
 import { compare, draftParagraphs, gotipeParagraphs, tiptapParagraphs } from "./links.mjs";
 
-export async function check(raw, doc) {
+export async function check(raw, doc, reference) {
   const draft = draftParagraphs(raw);
   const tiptap = tiptapParagraphs(doc);
   const result = convertProseMirrorToGoTipe(doc, { strict: true });
@@ -21,13 +22,17 @@ export async function check(raw, doc) {
     ];
     const warnings = result.warnings.length;
     const unmapped = result.unmapped.length;
+    const expectedLink = reference === undefined ? undefined : inspectLink(reference, draft, tiptap, saved);
+    const matches = !expectedLink || [expectedLink.draft, expectedLink.tiptap, expectedLink.gotipe]
+      .every((verdict) => verdict === "match");
     return {
-      status: differences.length || warnings || unmapped ? "REVIEW" : "MATCH",
+      status: differences.length || warnings || unmapped || !matches ? "REVIEW" : "MATCH",
       paragraphs: draft.length,
       links: draft.reduce((n, p) => n + p.links.length, 0),
       warnings,
       unmapped,
       differences,
+      ...(expectedLink ? { expectedLink } : {}),
     };
   } finally {
     editor.destroy();
@@ -55,6 +60,7 @@ async function load(path) {
   }
 }
 
-export async function checkFiles(draftPath, tiptapPath) {
-  return check(await load(draftPath), await load(tiptapPath));
+export async function checkFiles(draftPath, tiptapPath, referencePath) {
+  const reference = referencePath === undefined ? undefined : await load(referencePath);
+  return check(await load(draftPath), await load(tiptapPath), reference);
 }
