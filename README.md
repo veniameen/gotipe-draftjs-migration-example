@@ -8,7 +8,9 @@ If the address was already wrong in Draft.js, both files can agree. You can also
 
 ## Try the three cases
 
-Use Node.js 24 and npm. From the project directory run
+Try it offline with Node.js 24. [Download the ZIP](https://gotipe.com/examples/tiptap-audit/gotipe-link-check.zip), verify its [SHA-256 checksum](https://gotipe.com/examples/tiptap-audit/gotipe-link-check.zip.sha256) and extract it. Run `node demo.mjs` inside `gotipe-link-check`. The archive includes the runtime so you can skip npm and use the same `node check.mjs` commands below.
+
+To run the tests too, use Node.js 24 and npm in a checkout of this repository.
 
 ```sh
 npm ci --ignore-scripts
@@ -57,7 +59,7 @@ If the `Draft.js to Tiptap` step reports `different target`, open the reported p
 
 Suppose a link should end in `?slot=4&day=Tu`. Both files store the literal string `?slot=4&amp;day=Tu`. Comparing the exports alone gives `MATCH`. An independent address lets you catch that mistake.
 
-Try the [sample reference](fixtures/expected.json) first, after installing the dependencies above.
+Try the [sample reference](fixtures/expected.json) in either version.
 
 ```sh
 node check.mjs fixtures/draft.json fixtures/kept.json --expect-link fixtures/expected.json
