@@ -60,7 +60,41 @@ async function load(path) {
   }
 }
 
-export async function checkFiles(draftPath, tiptapPath, referencePath) {
+// A pair is a diagnostic for one user-selected link, never a partial whole-file pass.
+function select(list, position) {
+  if (!Array.isArray(list) || !Number.isSafeInteger(position) || position < 1 || position > list.length) {
+    throw new TypeError("Invalid block position");
+  }
+  return list[position - 1];
+}
+
+async function checkPair(raw, doc, reference, { draftBlock, tiptapBlock }) {
+  if (doc?.type !== "doc" || (reference !== undefined && reference?.paragraph !== draftBlock)) {
+    throw new TypeError("Expected a Tiptap document and a reference for the selected Draft.js block");
+  }
+  // Keep the original entity keys. Only the two paragraph arrays get renumbered.
+  const source = { blocks: [select(raw?.blocks, draftBlock)], entityMap: raw.entityMap };
+  const target = { type: "doc", content: [select(doc.content, tiptapBlock)] };
+  const local = reference === undefined ? undefined : { ...reference, paragraph: 1 };
+  const result = await check(source, target, local);
+  // Positions in the synthetic single-paragraph documents would misidentify the original blocks.
+  const withoutParagraph = ({ paragraph, ...rest }) => rest;
+  return {
+    status: result.status === "MATCH" ? "BLOCK_MATCH" : "BLOCK_REVIEW",
+    scope: "selected blocks only",
+    draftBlock,
+    tiptapBlock,
+    links: result.links,
+    warnings: result.warnings,
+    unmapped: result.unmapped,
+    differences: result.differences.map(withoutParagraph),
+    ...(result.expectedLink ? { expectedLink: withoutParagraph(result.expectedLink) } : {}),
+  };
+}
+
+export async function checkFiles(draftPath, tiptapPath, referencePath, pair) {
   const reference = referencePath === undefined ? undefined : await load(referencePath);
-  return check(await load(draftPath), await load(tiptapPath), reference);
+  const raw = await load(draftPath);
+  const doc = await load(tiptapPath);
+  return pair === undefined ? check(raw, doc, reference) : checkPair(raw, doc, reference, pair);
 }

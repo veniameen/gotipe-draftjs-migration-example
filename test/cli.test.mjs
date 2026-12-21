@@ -91,3 +91,78 @@ test("help and incomplete options never fall back to the default comparison", ()
     assert.doesNotMatch(result.stderr, /private_1/);
   }
 });
+
+test("select two top-level paragraphs without claiming a whole file match", (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "migration-pair-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const fixture = (name) =>
+    JSON.parse(readFileSync(new URL("../fixtures/" + name + ".json", import.meta.url), "utf8"));
+  const file = (name, value) => {
+    const path = join(temp, "PRIVATE выбор " + name + ".json");
+    writeFileSync(path, JSON.stringify(value));
+    return path;
+  };
+  const draft = fixture("draft");
+  draft.blocks.unshift({ type: "header-one", text: "PRIVATE heading", depth: 0 });
+  const a = file("original", draft);
+  const reference = file("reference", { ...fixture("expected"), paragraph: 2 });
+  for (const [kind, issue] of [
+    ["kept", undefined], ["lost", "missing link"], ["changed", "different target"],
+  ]) {
+    const tip = fixture(kind);
+    tip.content.unshift({ type: "heading" }, { type: "paragraph" });
+    const b = file("export", tip);
+    const before = [a, b, reference].map((p) => readFileSync(p));
+    const whole = run(a, b);
+    assert.equal(whole.status, 2);
+    assert.match(whole.stderr, /--blocks/);
+    const result = run(a, b, "--blocks", "2", "3", "--expect-link", reference);
+    assert.equal(result.status, issue ? 1 : 0, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.doesNotMatch(result.stdout + whole.stderr, /PRIVATE|выбор|Friday|route A|example\.org/);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.status, issue ? "BLOCK_REVIEW" : "BLOCK_MATCH");
+    assert.equal(report.scope, "selected blocks only");
+    assert.equal(report.draftBlock, 2);
+    assert.equal(report.tiptapBlock, 3);
+    assert.equal(report.links, 1);
+    assert.deepEqual(report.expectedLink, { draft: "match", tiptap: issue ?? "match", gotipe: issue ?? "match" });
+    assert.deepEqual(report.differences, issue ?
+      [{ stage: "Draft.js to Tiptap", issue, start: 6, end: 13 }] : []);
+    assert.deepEqual([a, b, reference].map((p) => readFileSync(p)), before);
+    for (const args of [["1", "3"], ["2", "1"], ["2", "3", "--expect-link", "fixtures/expected.json"]]) {
+      const bad = run(a, b, "--blocks", ...args);
+      assert.equal(bad.status, 2);
+      assert.equal(bad.stdout, "");
+      assert.doesNotMatch(bad.stderr, /PRIVATE|выбор|Friday|route A|example\.org/);
+    }
+  }
+});
+
+test("bad block positions cannot fall back to auditing a different document", () => {
+  const pair = ["fixtures/draft.json", "fixtures/kept.json", "--blocks"];
+  const single = run(...pair, "1", "1");
+  assert.equal(single.status, 0, single.stderr);
+  assert.equal(JSON.parse(single.stdout).status, "BLOCK_MATCH");
+  for (const args of [
+    [], ["1"], ["0", "1"], ["1", "-1"], ["2", "1"], ["1", "2"], ["1.0", "1"],
+    ["1", "9007199254740992"], ["1", "1", "--expect-link"], ["1", "1", "--blocks", "1", "1"],
+  ]) {
+    const result = run(...pair, ...args);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+  }
+});
+
+test("choosing a block still requires a document and the original entity map", (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "migration-shape-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const file = join(temp, "invalid.json");
+  const source = "fixtures/draft.json";
+  const target = "fixtures/kept.json";
+  const read = (name) => JSON.parse(readFileSync(new URL("../" + name, import.meta.url), "utf8"));
+  writeFileSync(file, JSON.stringify({ ...read(target), type: "blockquote" }));
+  assert.equal(run(source, file, "--blocks", "1", "1").status, 2);
+  writeFileSync(file, JSON.stringify({ ...read(source), entityMap: {} }));
+  assert.equal(run(file, target, "--blocks", "1", "1").status, 2);
+});

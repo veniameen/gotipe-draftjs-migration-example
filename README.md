@@ -28,6 +28,8 @@ Each Tiptap file passes GoTipe validation without an import warning. Once the li
 
 ## Check two files locally
 
+Have headings or lists around a link? [Check only the two corresponding paragraphs](#when-a-heading-comes-before-the-link).
+
 Keep private exports outside the repository. Pass the original first, followed by the corresponding Tiptap export. Try the commands below with the sample files first.
 
 ```sh
@@ -41,7 +43,7 @@ The second command exits with 1 on purpose. In paragraph 1, the missing link spa
 - **1 · REVIEW** identifies differences by step and paragraph, or counts fields and warnings that need review. A change to the text prevents an exact range comparison in that paragraph.
 - **2 · Cannot compare** means a read, format, import or validation failure. Use regular UTF-8 JSON files, each at most 1 MiB, including the optional reference.
 
-Install dependencies before going offline. The check reads local files, never opens a destination, and prints counts, stages and positions. It leaves out document text, URLs and input paths. Keep originals and review the [full Tiptap import report](https://gotipe.com/docs/guides/audit-tiptap-json-before-migration/) before replacing saved documents.
+In a source checkout, install dependencies before going offline. The ZIP is ready to run. The check reads local files, never opens a destination, and prints counts, stages and positions. It leaves out document text, URLs and input paths. Keep originals and review the [full Tiptap import report](https://gotipe.com/docs/guides/audit-tiptap-json-before-migration/) before replacing saved documents.
 
 ## Did a particular link survive?
 
@@ -92,6 +94,22 @@ Read `expectedLink` in order. The three fields cover Draft.js, Tiptap and the do
 Count paragraphs from 1. The label must cover exactly one linked range. Adjacent runs with the same destination count as one link. The checker compares literal strings and never visits the URL. If the label occurs twice, add `"start": 6` to the sample reference to select the occurrence at code point 6. Count from 0, including spaces. The compass emoji counts as one code point. Without a position, repeated text gives `ambiguous label` and exit code 1.
 
 A malformed reference gives exit code 2. Run `node check.mjs --help` for the field names. Keep the address inside the JSON file so it stays out of your command history.
+
+## When a heading comes before the link
+
+A heading stops the whole-file check. You can still compare one paragraph in place. Suppose the Draft.js file starts with a heading and the paragraph you need. The Tiptap file has the same heading, an empty paragraph and then your paragraph.
+
+```sh
+node check.mjs ../copies/draft.json ../copies/tiptap.json --blocks 2 3
+```
+
+Count from 1 in Draft.js `blocks` and Tiptap `content`. Count every top-level entry, including headings and blank paragraphs. Pick an unstyled paragraph at depth zero in Draft.js and a paragraph in Tiptap. The checker uses the original entity map. You can leave both exports intact.
+
+- `BLOCK_MATCH` (exit 0) covers this pair only. Check `links` before assuming either paragraph contains a link.
+- `BLOCK_REVIEW` (exit 1) flags a difference or import concern in the selected pair. A changed destination appears under `differences`.
+- Exit 2 means the check could not run. Verify both positions and the types of the selected blocks.
+
+For an independent check, append `--expect-link ../copies/expected.json` and set `paragraph` to the Draft.js block number, here `2`. A different number stops the check. The tool never checks the other blocks in this mode. Omit `--blocks` for the whole-file comparison of two flat exports.
 
 ## Supported input
 
