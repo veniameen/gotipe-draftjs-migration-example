@@ -92,9 +92,24 @@ async function checkPair(raw, doc, reference, { draftBlock, tiptapBlock }) {
   };
 }
 
+// A caller can identify which input failed without printing paths or parser messages.
+export class InputFileError extends Error {
+  constructor(role, cause) {
+    super(`Could not compare. Check the ${role} file for read access, size (up to 1 MiB) and valid UTF-8 JSON.`, { cause });
+  }
+}
+
+async function readInput(path, role) {
+  try {
+    return await load(path);
+  } catch (cause) {
+    throw new InputFileError(role, cause);
+  }
+}
+
 export async function checkFiles(draftPath, tiptapPath, referencePath, pair) {
-  const reference = referencePath === undefined ? undefined : await load(referencePath);
-  const raw = await load(draftPath);
-  const doc = await load(tiptapPath);
+  const reference = referencePath === undefined ? undefined : await readInput(referencePath, "reference");
+  const raw = await readInput(draftPath, "Draft.js");
+  const doc = await readInput(tiptapPath, "Tiptap");
   return pair === undefined ? check(raw, doc, reference) : checkPair(raw, doc, reference, pair);
 }

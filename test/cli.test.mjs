@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 const run = (...args) =>
   spawnSync(process.execPath, ["check.mjs", ...args], {
@@ -165,4 +166,65 @@ test("choosing a block still requires a document and the original entity map", (
   assert.equal(run(source, file, "--blocks", "1", "1").status, 2);
   writeFileSync(file, JSON.stringify({ ...read(source), entityMap: {} }));
   assert.equal(run(file, target, "--blocks", "1", "1").status, 2);
+});
+
+test("the demo never reports a sample result for caller-supplied files or flags", (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "migration-demo-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const demo = new URL("../demo.mjs", import.meta.url);
+  const invoke = (...args) => spawnSync(process.execPath, [fileURLToPath(demo), ...args],
+    { cwd: temp, encoding: "utf8", timeout: 5000 });
+  for (const args of [
+    ["PRIVATE_draft.json", "PRIVATE_target.json"],
+    ["PRIVATE 文件.json"],
+    ["--expect-link", "PRIVATE_expected.json"],
+    ["--help", "PRIVATE.json"],
+  ]) {
+    const result = invoke(...args);
+    assert.equal(result.status, 2, result.stderr);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /node check\.mjs draft\.json tiptap\.json/);
+    assert.doesNotMatch(result.stderr, /PRIVATE|MATCH|REVIEW|ENOENT|文件|example\.org/);
+  }
+  for (const arg of ["--help", "-h"]) {
+    const result = invoke(arg);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.match(result.stdout, /--expect-link/);
+    assert.doesNotMatch(result.stdout, /MATCH|REVIEW/);
+  }
+});
+
+test("the demo with no arguments still runs the three fixtures", () => {
+  const result = spawnSync(process.execPath, ["demo.mjs"], {
+    cwd: new URL("../", import.meta.url),
+    encoding: "utf8",
+    timeout: 5000,
+  });
+  assert.equal(result.status, 0);
+  assert.equal(result.stderr, "");
+  assert.match(result.stdout, /^kept MATCH .*\nlost REVIEW .*\nchanged REVIEW .*\n$/);
+});
+
+test("a missing or malformed input identifies only its role", (t) => {
+  const temp = mkdtempSync(join(tmpdir(), "migration-roles-"));
+  t.after(() => rmSync(temp, { recursive: true, force: true }));
+  const bad = join(temp, "PRIVATE_file.json");
+  const source = "fixtures/draft.json";
+  const target = "fixtures/kept.json";
+  for (const bytes of [null, Buffer.from("PRIVATE_fragment"), Buffer.of(0xff)]) {
+    if (bytes) writeFileSync(bad, bytes);
+    for (const [role, args] of [
+      ["Draft.js", [bad, target]],
+      ["Tiptap", [source, bad]],
+      ["reference", [source, target, "--blocks", "1", "1", "--expect-link", bad]],
+    ]) {
+      const result = run(...args);
+      assert.equal(result.status, 2);
+      assert.equal(result.stdout, "");
+      assert.ok(result.stderr.includes(role + " file"), result.stderr);
+      assert.doesNotMatch(result.stderr, /PRIVATE|example\.org|--blocks|heading|at position/);
+    }
+    if (bytes) assert.deepEqual(readFileSync(bad), bytes);
+  }
 });

@@ -10,6 +10,11 @@ If the address was already wrong in Draft.js, both files can agree. You can also
 
 Try it offline with Node.js 24. [Download the ZIP](https://gotipe.com/examples/tiptap-audit/gotipe-link-check.zip), verify its [SHA-256 checksum](https://gotipe.com/examples/tiptap-audit/gotipe-link-check.zip.sha256) and extract it. Run `node demo.mjs` inside `gotipe-link-check`. The archive includes the runtime so you can skip npm and use the same `node check.mjs` commands below.
 
+Use `node demo.mjs` without arguments. If you see three results starting with
+`kept`, `lost` and `changed`, you ran the samples. For your exports, use
+`node check.mjs draft.json tiptap.json` with your own paths. An older copy of
+the demo can silently ignore arguments. Download the current ZIP if that happens.
+
 To run the tests too, use Node.js 24 and npm in a checkout of this repository.
 
 ```sh
@@ -93,7 +98,11 @@ Read `expectedLink` in order. The three fields cover Draft.js, Tiptap and the do
 
 Count paragraphs from 1. The label must cover exactly one linked range. Adjacent runs with the same destination count as one link. The checker compares literal strings and never visits the URL. If the label occurs twice, add `"start": 6` to the sample reference to select the occurrence at code point 6. Count from 0, including spaces. The compass emoji counts as one code point. Without a position, repeated text gives `ambiguous label` and exit code 1.
 
-A malformed reference gives exit code 2. Run `node check.mjs --help` for the field names. Keep the address inside the JSON file so it stays out of your command history.
+If a file is missing, too large or invalid JSON, the checker names its role
+(Draft.js, Tiptap or reference) and exits with code 2. Check the path relative
+to the folder where you ran the command. Keep file names and paths private.
+
+A malformed reference also gives exit code 2. Run `node check.mjs --help` for the field names. Keep the address inside the JSON file so it stays out of your command history.
 
 ## When a heading comes before the link
 

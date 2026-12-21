@@ -1,4 +1,4 @@
-import { checkFiles } from "./audit.mjs";
+import { checkFiles, InputFileError } from "./audit.mjs";
 
 const args = process.argv.slice(2);
 const usage = "Usage: node check.mjs draft.json tiptap.json [--blocks D T] [--expect-link expected.json]";
@@ -34,15 +34,19 @@ if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
     const report = await checkFiles(input.draft, input.tiptap, input.reference, input.pair);
     console.log(JSON.stringify(report, null, 2));
     process.exitCode = ["MATCH", "BLOCK_MATCH"].includes(report.status) ? 0 : 1;
-  } catch {
-    // File paths, input fragments and library errors may contain private content.
-    console.error("Could not compare. Check file access, size, UTF-8, JSON, paragraph structure and supported links.");
-    if (input.pair) {
-      console.error("Select an unstyled Draft.js block and a Tiptap paragraph. Count top-level blocks from 1.");
+  } catch (error) {
+    // Only the role-specific message is safe to show. The cause may contain private content.
+    if (error instanceof InputFileError) {
+      console.error(error.message);
     } else {
-      console.error("Other blocks such as headings? Use --blocks D T for one pair of paragraphs only.");
+      console.error("Could not compare. Check paragraph structure and supported links.");
+      if (input.pair) {
+        console.error("Select an unstyled Draft.js block and a Tiptap paragraph. Count top-level blocks from 1.");
+      } else {
+        console.error("Other blocks such as headings? Use --blocks D T for one pair of paragraphs only.");
+      }
+      if (input.reference) console.error("Check the expected link fields with node check.mjs --help.");
     }
-    if (input.reference) console.error("Check the expected link fields with node check.mjs --help.");
     process.exitCode = 2;
   }
 }
