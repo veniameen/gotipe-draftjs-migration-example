@@ -26,6 +26,8 @@ if (args.length === 1 && ["--help", "-h"].includes(args[0])) {
   console.log("--blocks D T checks only the chosen paragraphs. Count all top-level blocks from 1.");
   console.log("D is the Draft.js block and T is the Tiptap block. Set the reference paragraph to D.");
   console.log("Exit codes: 0 MATCH or BLOCK_MATCH, 1 REVIEW or BLOCK_REVIEW, 2 cannot compare.");
+  console.log("Need help with a result? See README.md. GitHub issues are public.");
+  console.log("Say which step differed. Omit documents, link labels, URLs, file names and paths.");
 } else if (!input) {
   console.error(usage);
   process.exitCode = 2;

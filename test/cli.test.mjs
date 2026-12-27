@@ -84,6 +84,10 @@ test("help and incomplete options never fall back to the default comparison", ()
     const help = run(arg);
     assert.equal(help.status, 0);
     assert.match(help.stdout, /--expect-link fixtures\/expected.json/);
+    assert.match(help.stdout, /README[.]md/);
+    assert.match(help.stdout, /public/i);
+    assert.match(help.stdout, /omit.*labels.*URLs.*paths/i);
+    assert.equal(help.stderr, "");
   }
   for (const extra of [["--expect-link"], ["--unknown", "private_1"], ["--expect-link", ""]]) {
     const result = run("fixtures/draft.json", "fixtures/kept.json", ...extra);

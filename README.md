@@ -62,6 +62,10 @@ Check `links` first. It counts link ranges across the Draft.js export. A `MATCH`
 
 If the `Draft.js to Tiptap` step reports `different target`, open the reported paragraph in both files. In [changed.json](fixtures/changed.json), the words still say “route A” but `attrs.href` ends in `/b`. The Draft.js entity points to `/a`. Check which address you intended, correct the mapping if needed, then export again and rerun the comparison.
 
+[Ask about this result or share a fix on GitHub](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml&title=Draft.js%20link%20check).
+Was this a sample or your own export? Which step first differed? If you corrected the mapping, what happened on the next run?
+One sentence is enough. Issues are public. Leave out the files, link labels, URLs, names and paths.
+
 ## Check one link against an address you trust
 
 Suppose a link should end in `?slot=4&day=Tu`. Both files store the literal string `?slot=4&amp;day=Tu`. Comparing the exports alone gives `MATCH`. An independent address lets you catch that mistake.
@@ -132,6 +136,8 @@ The fixtures came from [Draft.js 0.11.7 convertToRaw](https://draftjs.org/docs/a
 
 [Open a public GitHub issue about the link check](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml&title=Draft.js%20link%20check). You can ask before installing. One sentence about your task is enough.
 
-If you tried it, say whether you used the sample or your own exports. Which step first differed, and did you find or fix the link? Keep documents, URLs, file names and paths private.
+If you already [reported it in this example](https://github.com/veniameen/gotipe-draftjs-migration-example/issues), follow up in the same thread.
+For `--blocks`, mention that you checked one pair of paragraphs. For `--expect-link`, say whether the original matched the reference.
+Keep documents, link labels, URLs, file names and paths private.
 
 [MIT license](LICENSE-MIT). Maintained by the GoTipe project. AI assisted with the example and documentation.

@@ -1,0 +1,35 @@
+name: Draft.js link check
+description: Ask about a comparison or share what happened after you fixed a link.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Keep the title and reply free of documents, link labels,
+        URLs, file names, paths and credentials. Please leave out screenshots and JSON.
+        If you already asked about this check elsewhere, reply there instead.
+  - type: dropdown
+    id: source
+    attributes:
+      label: What did you check?
+      options:
+        - My own exports
+        - The sample files
+        - I have a question before trying it
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you want to check and what happened?
+      description: |
+        One sentence is enough. Where did the link first change?
+        If you tried a fix, what did the next check show?
+        For a single pair of paragraphs, mention --blocks.
+      placeholder: The words stayed the same, but the destination changed in Tiptap. Where should I look?
+    validations:
+      required: true
+  - type: checkboxes
+    id: followup
+    attributes:
+      label: Optional follow-up
+      options:
+        - label: After I share a result, you can ask me once here in 3–7 days whether I used GoTipe again.
+          required: false
