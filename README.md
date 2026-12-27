@@ -33,6 +33,9 @@ Each Tiptap file passes GoTipe validation without an import warning. Once the li
 
 ## Check two files locally
 
+Used Shift+Enter? [Check the link across both lines](#when-a-link-crosses-a-line-break)
+with the GitHub project. Older site ZIPs stop at a hard break.
+
 Have headings or lists around a link? [Check only the two corresponding paragraphs](#when-a-heading-comes-before-the-link).
 
 Keep private exports outside the repository. Pass the original first, followed by the corresponding Tiptap export. Try the commands below with the sample files first.
@@ -108,6 +111,32 @@ to the folder where you ran the command. Keep file names and paths private.
 
 A malformed reference also gives exit code 2. Run `node check.mjs --help` for the field names. Keep the address inside the JSON file so it stays out of your command history.
 
+## When a link crosses a line break
+
+In [the Draft.js example](fixtures/draft-lines.json), the link starts at
+“North” and ends after “Pier” on the next line. One Draft.js entity spans both
+words and the newline. [Tiptap](fixtures/tiptap-lines.json) stores a link mark
+on each word and on the `hardBreak` between them.
+
+Use the [GitHub ZIP](https://github.com/veniameen/gotipe-draftjs-migration-example/archive/refs/heads/main.zip)
+or a clone with Node.js 24. From the project root run
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+node check.mjs fixtures/draft-lines.json fixtures/tiptap-lines.json
+```
+
+Expect exit 1. The two exports agree. The pinned `@gotipe/migration@0.1.1`
+drops the mark on the newline, so the report says `Tiptap to GoTipe` and
+`link interrupted at line break` at `[11, 12)`. Both words still link to the
+right address. The [source fix](https://github.com/veniameen/gotipe/commit/96f4c76882e1b5688d89cca59ee0c252a862edf6)
+keeps the mark. This example still tests the npm release.
+
+For your own exports, substitute their paths in the second command. If the
+report names `Draft.js to Tiptap`, look at the link mark on the break in the
+exported JSON before changing the importer. If you intended two separate links,
+leave the break unmarked. Keep the files private.
+
 ## When a heading comes before the link
 
 A heading stops the whole-file check. You can still compare one paragraph in place. Suppose the Draft.js file starts with a heading and the paragraph you need. The Tiptap file has the same heading, an empty paragraph and then your paragraph.
@@ -126,7 +155,7 @@ For an independent check, append `--expect-link ../copies/expected.json` and set
 
 ## Supported input
 
-Use flat Draft.js `unstyled` blocks at depth zero with `entityRanges` referencing `LINK` entries in `entityMap`. The app's destination must be in `data.url` or `data.href`. The Tiptap document must contain paragraphs with text and optional marks. A link needs `attrs.href`. Adjacent runs with the same destination count as one link even when bold splits the label. Different destinations remain separate.
+Use flat Draft.js `unstyled` blocks at depth zero with `entityRanges` referencing `LINK` entries in `entityMap`. The app's destination must be in `data.url` or `data.href`. The Tiptap document must contain paragraphs with text, optional marks and optional line breaks (`hardBreak` or `hard_break` with no fields beyond the type and marks). Each break counts as one newline. A link needs `attrs.href`. Adjacent runs with the same destination count as one link even when bold splits the label. Different destinations remain separate.
 
 The comparison ignores styles, IDs, unused entities and custom metadata in the source. It does not check URL safety, follow redirects, or certify the entire migration. Nested lists, images, mentions and custom inline nodes need a separate mapping. Use plain JSON with unique keys.
 

@@ -50,8 +50,15 @@ function inline(parts, tiptap) {
   let start = 0;
   const links = [];
   for (const part of list(parts)) {
-    if (tiptap) requireShape(part?.type === "text" && !Object.hasOwn(part, "content"));
-    const count = size(part.text);
+    const lineBreak = tiptap && (part?.type === "hardBreak" || part?.type === "hard_break");
+    if (lineBreak) {
+      requireShape(Object.keys(part).every((key) => key === "type" || key === "marks"));
+    } else if (tiptap) {
+      requireShape(part?.type === "text" && !Object.hasOwn(part, "content"));
+    }
+    // A soft newline is one code point. Its own marks decide whether it belongs to a link.
+    const value = lineBreak ? "\n" : part.text;
+    const count = size(value);
     requireShape(count > 0 || !tiptap);
     let linked = false;
     for (const mark of list(part.marks)) {
@@ -61,7 +68,7 @@ function inline(parts, tiptap) {
       append(links, start, start + count, mark.attrs.href);
       linked = true;
     }
-    text += part.text;
+    text += value;
     start += count;
   }
   return { text, links };
@@ -94,8 +101,24 @@ export function compare(before, after, stage) {
       return;
     }
     const byStart = new Map(next.links.map((item) => [item.start, item]));
+    const points = text.includes("\n") ? Array.from(text) : [];
     for (const { start, end, href } of links) {
       const match = byStart.get(start);
+      // Collapse a split only if the one missing code point is an unlinked newline.
+      if (match?.href === href && points[match.end] === "\n" && !byStart.has(match.end)) {
+        const second = byStart.get(match.end + 1);
+        if (second?.href === href && second.end === end) {
+          byStart.delete(start);
+          byStart.delete(second.start);
+          differences.push({
+            ...where,
+            issue: "link interrupted at line break",
+            start: match.end,
+            end: second.start,
+          });
+          continue;
+        }
+      }
       if (!match || match.end !== end) {
         differences.push({ ...where, issue: "missing link", start, end });
       } else {

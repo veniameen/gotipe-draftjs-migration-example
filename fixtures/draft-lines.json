@@ -1,0 +1,28 @@
+{
+  "blocks": [
+    {
+      "key": "2rdsn",
+      "text": "🧭 See North\nPier before Friday.",
+      "type": "unstyled",
+      "depth": 0,
+      "inlineStyleRanges": [],
+      "entityRanges": [
+        {
+          "offset": 6,
+          "length": 10,
+          "key": 0
+        }
+      ],
+      "data": {}
+    }
+  ],
+  "entityMap": {
+    "0": {
+      "type": "LINK",
+      "mutability": "MUTABLE",
+      "data": {
+        "url": "https://example.org/routes/north-pier"
+      }
+    }
+  }
+}

@@ -9,7 +9,7 @@ export async function check(raw, doc, reference) {
   const draft = draftParagraphs(raw);
   const tiptap = tiptapParagraphs(doc);
   const result = convertProseMirrorToGoTipe(doc, { strict: true });
-  const editor = await createHeadlessEditor({ engine: "js", extensions: [FullPreset] });
+  const editor = await createHeadlessEditor({ extensions: FullPreset });
   try {
     if (!editor.validate(result.document) || result.preserved.length || result.skippedNodes) {
       throw new Error("Cannot compare this import");
