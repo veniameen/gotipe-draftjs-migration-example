@@ -126,11 +126,16 @@ npm ci --ignore-scripts --no-audit --no-fund
 node check.mjs fixtures/draft-lines.json fixtures/tiptap-lines.json
 ```
 
-Expect exit 1. The two exports agree. The pinned `@gotipe/migration@0.1.1`
-drops the mark on the newline, so the report says `Tiptap to GoTipe` and
-`link interrupted at line break` at `[11, 12)`. Both words still link to the
-right address. The [source fix](https://github.com/veniameen/gotipe/commit/96f4c76882e1b5688d89cca59ee0c252a862edf6)
-keeps the mark. This example still tests the npm release.
+Expect `MATCH` and exit 0. The words and the newline stay linked after the
+import. Version 0.1.1 of `@gotipe/migration` dropped the mark on the newline.
+This example uses [the fix](https://github.com/veniameen/gotipe/commit/96f4c76882e1b5688d89cca59ee0c252a862edf6)
+in version 0.1.2.
+
+To see an interrupted link, make a copy of `tiptap-lines.json` and remove
+only the `marks` array from the `hardBreak` in that copy. Run the same check
+with the copy as the second file. Expect `REVIEW` and exit 1. The report
+shows `Draft.js to Tiptap` and `link interrupted at line break` at
+`[11, 12)`. Both words still point to the right address.
 
 A single link can span several lines, such as a three-line street address.
 When the words still point to the same URL, the GitHub checker reports each
@@ -166,7 +171,7 @@ Use flat Draft.js `unstyled` blocks at depth zero with `entityRanges` referencin
 
 The comparison ignores styles, IDs, unused entities and custom metadata in the source. It does not check URL safety, follow redirects, or certify the entire migration. Nested lists, images, mentions and custom inline nodes need a separate mapping. Use plain JSON with unique keys.
 
-The fixtures came from [Draft.js 0.11.7 convertToRaw](https://draftjs.org/docs/api-reference-data-conversion/) and [Tiptap 3.35.2 getJSON](https://tiptap.dev/docs/editor/api/editor) with the [Link extension](https://tiptap.dev/docs/editor/extensions/marks/link). The [Draft.js range encoder](https://github.com/facebookarchive/draft-js/blob/main/src/model/encoding/encodeEntityRanges.js) explains the offset calculation. The checker uses the MIT packages `@gotipe/migration@0.1.1` and `@gotipe/core@0.1.6`.
+The fixtures came from [Draft.js 0.11.7 convertToRaw](https://draftjs.org/docs/api-reference-data-conversion/) and [Tiptap 3.35.2 getJSON](https://tiptap.dev/docs/editor/api/editor) with the [Link extension](https://tiptap.dev/docs/editor/extensions/marks/link). The [Draft.js range encoder](https://github.com/facebookarchive/draft-js/blob/main/src/model/encoding/encodeEntityRanges.js) explains the offset calculation. The checker uses the MIT packages `@gotipe/migration@0.1.2` and `@gotipe/core@0.1.7`.
 
 ## Ask for help or share a result
 

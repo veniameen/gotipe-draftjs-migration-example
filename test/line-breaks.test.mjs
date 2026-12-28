@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { check, checkFiles } from "../audit.mjs";
+import { compare, gotipeParagraphs, tiptapParagraphs } from "../links.mjs";
 
 const href = "https://example.org/cycling?id=4&day=1#view";
 const label = "Маршрут e\u0301 🚲";
@@ -36,25 +38,25 @@ for (const type of ["hardBreak", "hard_break"]) {
     ]);
   });
 
-  test(`${type} distinguishes a missing link mark on input from one lost on import`, async () => {
+  test(`${type} preserves a linked newline and flags a missing mark on input`, async () => {
     const line = (marks) =>
       paragraph({ type: "text", text: "🧭 " }, linked("A"), { type, marks }, linked(label));
     const ref = { paragraph: 1, label: `A\n${label}`, href };
-    for (const [marks, stage] of [
-      [[], "Draft.js to Tiptap"],
-      // The pinned @gotipe/migration 0.1.1 drops marks on the newline.
-      [[mark], "Tiptap to GoTipe"],
-    ]) {
-      const report = await check(raw(2), line(marks), ref);
-      assert.equal(report.status, "REVIEW");
-      assert.equal(report.expectedLink.draft, "match");
-      assert.equal(report.expectedLink.tiptap, marks.length ? "match" : "different range");
-      assert.equal(report.expectedLink.gotipe, "different range");
-      assert.deepEqual(
-        report.differences.map((r) => [r.stage, r.issue, r.start, r.end]),
-        [[stage, "link interrupted at line break", 3, 4]],
-      );
-    }
+    const kept = await check(raw(2), line([mark]), ref);
+    assert.equal(kept.status, "MATCH");
+    assert.deepEqual(kept.expectedLink, {
+      paragraph: 1, draft: "match", tiptap: "match", gotipe: "match",
+    });
+    assert.deepEqual(kept.differences, []);
+
+    const missing = await check(raw(2), line([]), ref);
+    assert.equal(missing.status, "REVIEW");
+    assert.deepEqual(missing.expectedLink, {
+      paragraph: 1, draft: "match", tiptap: "different range", gotipe: "different range",
+    });
+    assert.deepEqual(missing.differences, [
+      { stage: "Draft.js to Tiptap", paragraph: 1, issue: "link interrupted at line break", start: 3, end: 4 },
+    ]);
   });
 }
 
@@ -95,20 +97,25 @@ test("a missing character or a second destination needs the full comparison", as
   }
 });
 
-test("the two-line example flags only the newline in the released converter", async () => {
+test("the two-line example keeps the full link across the newline", async () => {
   const report = await checkFiles(
     new URL("../fixtures/draft-lines.json", import.meta.url),
     new URL("../fixtures/tiptap-lines.json", import.meta.url),
   );
+  assert.deepEqual(report, {
+    status: "MATCH", paragraphs: 1, links: 1, warnings: 0, unmapped: 0, differences: [],
+  });
+});
+
+test("removing the mark from the example break flags only the newline on input", async () => {
+  const fixture = async (name) =>
+    JSON.parse(await readFile(new URL(`../fixtures/${name}-lines.json`, import.meta.url), "utf8"));
+  const doc = await fixture("tiptap");
+  delete doc.content[0].content.find((run) => run.type === "hardBreak").marks;
+  const report = await check(await fixture("draft"), doc);
   assert.equal(report.status, "REVIEW");
   assert.deepEqual(report.differences, [
-    {
-      stage: "Tiptap to GoTipe",
-      paragraph: 1,
-      issue: "link interrupted at line break",
-      start: 11,
-      end: 12,
-    },
+    { stage: "Draft.js to Tiptap", paragraph: 1, issue: "link interrupted at line break", start: 11, end: 12 },
   ]);
 });
 
@@ -128,36 +135,44 @@ function severalLines(chunks, separators) {
 for (const type of ["hardBreak", "hard_break"]) {
   const marked = { type, marks: [mark] };
   const bare = { type };
-  const early = "Draft.js to Tiptap";
-  const late = "Tiptap to GoTipe";
-
-  for (const [first, second] of [[early, early], [late, late], [early, late], [late, early]]) {
-    test(`${type} identifies each break in a three-line link: ${first}, ${second}`, async () => {
-      const { block, doc, ref } = severalLines(
-        ["Пн", "Cafe\u0301", "Berlin"],
-        [first === early ? bare : marked, second === early ? bare : marked],
-      );
+  for (const [first, second, gaps] of [
+    [bare, bare, [4, 10]],
+    [marked, marked, []],
+    [bare, marked, [4]],
+    [marked, bare, [10]],
+  ]) {
+    test(`${type} reports only unmarked breaks in a three-line link (gaps: ${gaps.join(", ") || "none"})`, async () => {
+      const { block, doc, ref } = severalLines(["Пн", "Cafe\u0301", "Berlin"], [first, second]);
       const result = await check(block, doc, ref);
-      assert.equal(result.status, "REVIEW");
+      const verdict = gaps.length ? "different range" : "match";
+      assert.equal(result.status, gaps.length ? "REVIEW" : "MATCH");
       assert.deepEqual(result.expectedLink, {
-        paragraph: 1,
-        draft: "match",
-        tiptap: first === late && second === late ? "match" : "different range",
-        gotipe: "different range",
+        paragraph: 1, draft: "match", tiptap: verdict, gotipe: verdict,
       });
-      const expected = [[first, 4], [second, 10]];
-      if (first === late && second === early) expected.reverse();
-      assert.deepEqual(result.differences, expected.map(([stage, start]) => ({
-        stage, paragraph: 1, issue: "link interrupted at line break", start, end: start + 1,
+      assert.deepEqual(result.differences, gaps.map((start) => ({
+        stage: "Draft.js to Tiptap", paragraph: 1, issue: "link interrupted at line break", start, end: start + 1,
       })));
     });
   }
 
   test(`${type} groups consecutive missing newlines without swallowing either linked word`, async () => {
-    const { block, doc } = severalLines(["Пн", "", "Berlin"], [marked, marked]);
+    const { block, doc } = severalLines(["Пн", "", "Berlin"], [bare, bare]);
     const result = await check(block, doc);
+    assert.equal(result.status, "REVIEW");
     assert.deepEqual(result.differences, [
-      { stage: late, paragraph: 1, issue: "link interrupted at line break", start: 4, end: 6 },
+      { stage: "Draft.js to Tiptap", paragraph: 1, issue: "link interrupted at line break", start: 4, end: 6 },
+    ]);
+  });
+
+  test(`${type} still diagnoses a link interrupted only in the saved document`, () => {
+    // Reproduce the old converter's output independently of the installed version.
+    const { doc } = severalLines(["Пн", "Cafe\u0301", "Berlin"], [marked, marked]);
+    const content = doc.content[0].content.map((run) => run.type === type ? { text: "\n" } : run);
+    const saved = gotipeParagraphs({ blocks: [{ type: "paragraph", children: [], content }] });
+    const stage = "Tiptap to GoTipe";
+    assert.deepEqual(compare(tiptapParagraphs(doc), saved, stage), [
+      { stage, paragraph: 1, issue: "link interrupted at line break", start: 4, end: 5 },
+      { stage, paragraph: 1, issue: "link interrupted at line break", start: 10, end: 11 },
     ]);
   });
 }
