@@ -132,6 +132,13 @@ drops the mark on the newline, so the report says `Tiptap to GoTipe` and
 right address. The [source fix](https://github.com/veniameen/gotipe/commit/96f4c76882e1b5688d89cca59ee0c252a862edf6)
 keeps the mark. This example still tests the npm release.
 
+A single link can span several lines, such as a three-line street address.
+When the words still point to the same URL, the GitHub checker reports each
+gap separately. Two consecutive unlinked newlines form one gap. Positions
+count Unicode code points from zero. The end position is exclusive.
+If a word lost its link or the last line points elsewhere, inspect the full
+list of missing and extra ranges.
+
 For your own exports, substitute their paths in the second command. If the
 report names `Draft.js to Tiptap`, look at the link mark on the break in the
 exported JSON before changing the importer. If you intended two separate links,

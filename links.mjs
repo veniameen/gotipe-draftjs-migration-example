@@ -89,6 +89,26 @@ export function gotipeParagraphs(doc) {
   });
 }
 
+// Claim the fragments only when the entire original range is accounted for.
+// Each gap must contain just unlinked newlines, with the original URL on both sides.
+function interruptedLink(first, end, href, byStart, points) {
+  if (!first || first.end >= end || first.href !== href) return;
+  const fragments = [first.start];
+  const gaps = [];
+  let cursor = first.end;
+  while (cursor < end) {
+    const start = cursor;
+    while (cursor < end && points[cursor] === "\n" && !byStart.has(cursor)) cursor++;
+    if (cursor === start || cursor === end) return;
+    const next = byStart.get(cursor);
+    if (!next || next.href !== href || next.end > end) return;
+    gaps.push({ start, end: cursor });
+    fragments.push(cursor);
+    cursor = next.end;
+  }
+  return { fragments, gaps };
+}
+
 // Never infer a character mapping across a changed paragraph.
 export function compare(before, after, stage) {
   if (before.length !== after.length) return [{ stage, issue: "paragraph count changed" }];
@@ -104,20 +124,13 @@ export function compare(before, after, stage) {
     const points = text.includes("\n") ? Array.from(text) : [];
     for (const { start, end, href } of links) {
       const match = byStart.get(start);
-      // Collapse a split only if the one missing code point is an unlinked newline.
-      if (match?.href === href && points[match.end] === "\n" && !byStart.has(match.end)) {
-        const second = byStart.get(match.end + 1);
-        if (second?.href === href && second.end === end) {
-          byStart.delete(start);
-          byStart.delete(second.start);
-          differences.push({
-            ...where,
-            issue: "link interrupted at line break",
-            start: match.end,
-            end: second.start,
-          });
-          continue;
+      const split = interruptedLink(match, end, href, byStart, points);
+      if (split) {
+        for (const key of split.fragments) byStart.delete(key);
+        for (const gap of split.gaps) {
+          differences.push({ ...where, issue: "link interrupted at line break", ...gap });
         }
+        continue;
       }
       if (!match || match.end !== end) {
         differences.push({ ...where, issue: "missing link", start, end });

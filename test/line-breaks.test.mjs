@@ -111,3 +111,71 @@ test("the two-line example flags only the newline in the released converter", as
     },
   ]);
 });
+
+function severalLines(chunks, separators) {
+  const block = raw(2);
+  const title = chunks.join("\n");
+  block.blocks[0].text = "🧭 " + title;
+  block.blocks[0].entityRanges[0].length = Array.from(title).length;
+  const runs = [{ type: "text", text: "🧭 " }];
+  chunks.forEach((value, i) => {
+    if (i) runs.push(separators[i - 1]);
+    if (value) runs.push(linked(value));
+  });
+  return { block, doc: paragraph(...runs), ref: { paragraph: 1, label: title, href } };
+}
+
+for (const type of ["hardBreak", "hard_break"]) {
+  const marked = { type, marks: [mark] };
+  const bare = { type };
+  const early = "Draft.js to Tiptap";
+  const late = "Tiptap to GoTipe";
+
+  for (const [first, second] of [[early, early], [late, late], [early, late], [late, early]]) {
+    test(`${type} identifies each break in a three-line link: ${first}, ${second}`, async () => {
+      const { block, doc, ref } = severalLines(
+        ["Пн", "Cafe\u0301", "Berlin"],
+        [first === early ? bare : marked, second === early ? bare : marked],
+      );
+      const result = await check(block, doc, ref);
+      assert.equal(result.status, "REVIEW");
+      assert.deepEqual(result.expectedLink, {
+        paragraph: 1,
+        draft: "match",
+        tiptap: first === late && second === late ? "match" : "different range",
+        gotipe: "different range",
+      });
+      const expected = [[first, 4], [second, 10]];
+      if (first === late && second === early) expected.reverse();
+      assert.deepEqual(result.differences, expected.map(([stage, start]) => ({
+        stage, paragraph: 1, issue: "link interrupted at line break", start, end: start + 1,
+      })));
+    });
+  }
+
+  test(`${type} groups consecutive missing newlines without swallowing either linked word`, async () => {
+    const { block, doc } = severalLines(["Пн", "", "Berlin"], [marked, marked]);
+    const result = await check(block, doc);
+    assert.deepEqual(result.differences, [
+      { stage: late, paragraph: 1, issue: "link interrupted at line break", start: 4, end: 6 },
+    ]);
+  });
+}
+
+test("a later changed target, missing word or unlinked space leaves all ranges for comparison", async () => {
+  const other = { type: "link", attrs: { href: href + "x" } };
+  for (const [last, runs, starts] of [
+    ["C", [{ type: "text", text: "C", marks: [other] }], [2, 4, 6]],
+    ["C", [{ type: "text", text: "C" }], [2, 4]],
+    [" C", [{ type: "text", text: " " }, linked("C")], [2, 4, 7]],
+  ]) {
+    const breaks = [{ type: "hardBreak" }, { type: "hardBreak" }];
+    const { block, doc } = severalLines(["A", "B", last], breaks);
+    doc.content[0].content.splice(-1, 1, ...runs);
+    const result = await check(block, doc);
+    assert.deepEqual(result.differences.map(({ issue, start }) => [issue, start]), [
+      ["missing link", 2],
+      ...starts.map((start) => ["extra link", start]),
+    ]);
+  }
+});
