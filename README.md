@@ -8,12 +8,16 @@ If the address was already wrong in Draft.js, both files can agree. You can also
 
 ## Try the three cases
 
-Try it offline with Node.js 24. [Download the ZIP](https://gotipe.com/examples/tiptap-audit/gotipe-link-check.zip), verify its [SHA-256 checksum](https://gotipe.com/examples/tiptap-audit/gotipe-link-check.zip.sha256) and extract it. Run `node demo.mjs` inside `gotipe-link-check`. The archive includes the runtime so you can skip npm and use the same `node check.mjs` commands below.
+[Download the offline link checker](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0ea0715d75f4873907841310f2ee863a568b7558/gotipe-link-check.zip) and verify its
+[SHA-256 checksum](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0ea0715d75f4873907841310f2ee863a568b7558/gotipe-link-check.zip.sha256). Extract it and open a terminal in
+`gotipe-link-check`. With Node.js 24 you can disconnect and run `node demo.mjs`.
+The ZIP bundles GoTipe migration 0.1.2 and works without npm.
 
-Use `node demo.mjs` without arguments. If you see three results starting with
-`kept`, `lost` and `changed`, you ran the samples. For your exports, use
-`node check.mjs draft.json tiptap.json` with your own paths. An older copy of
-the demo can silently ignore arguments. Download the current ZIP if that happens.
+`kept`, `lost` and `changed` are the samples. To check your own copies,
+run `node check.mjs draft.json tiptap.json` with the paths to both files.
+If all you have is Tiptap JSON, use the [separate import audit](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0ea0715d75f4873907841310f2ee863a568b7558/gotipe-tiptap-audit.zip)
+([SHA-256](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0ea0715d75f4873907841310f2ee863a568b7558/gotipe-tiptap-audit.zip.sha256)). In that folder, run `node audit.mjs tiptap.json`.
+Keep the output local. It includes the file path.
 
 To run the tests too, use Node.js 24 and npm in a checkout of this repository.
 
@@ -34,7 +38,7 @@ Each Tiptap file passes GoTipe validation without an import warning. Once the li
 ## Check two files locally
 
 Used Shift+Enter? [Check the link across both lines](#when-a-link-crosses-a-line-break)
-with the GitHub project. Older site ZIPs stop at a hard break.
+with the offline link checker. Older copies can stop at a hard break.
 
 Have headings or lists around a link? [Check only the two corresponding paragraphs](#when-a-heading-comes-before-the-link).
 
@@ -65,7 +69,8 @@ Check `links` first. It counts link ranges across the Draft.js export. A `MATCH`
 
 If the `Draft.js to Tiptap` step reports `different target`, open the reported paragraph in both files. In [changed.json](fixtures/changed.json), the words still say “route A” but `attrs.href` ends in `/b`. The Draft.js entity points to `/a`. Check which address you intended, correct the mapping if needed, then export again and rerun the comparison.
 
-[Ask about this result or share a fix on GitHub](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml&title=Draft.js%20link%20check).
+[Share the outcome in one comment](https://github.com/veniameen/gotipe/issues/2) or
+[ask for help with the comparison](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml&title=Draft.js%20link%20check).
 Was this a sample or your own export? Which step first differed? If you corrected the mapping, what happened on the next run?
 One sentence is enough. Issues are public. Leave out the files, link labels, URLs, names and paths.
 
@@ -118,11 +123,10 @@ In [the Draft.js example](fixtures/draft-lines.json), the link starts at
 words and the newline. [Tiptap](fixtures/tiptap-lines.json) stores a link mark
 on each word and on the `hardBreak` between them.
 
-Use the [GitHub ZIP](https://github.com/veniameen/gotipe-draftjs-migration-example/archive/refs/heads/main.zip)
-or a clone with Node.js 24. From the project root run
+In the [offline checker](#try-the-three-cases), run the command below.
+If your copy lacks `draft-lines.json`, download the linked ZIP first.
 
 ```sh
-npm ci --ignore-scripts --no-audit --no-fund
 node check.mjs fixtures/draft-lines.json fixtures/tiptap-lines.json
 ```
 
@@ -138,13 +142,13 @@ shows `Draft.js to Tiptap` and `link interrupted at line break` at
 `[11, 12)`. Both words still point to the right address.
 
 A single link can span several lines, such as a three-line street address.
-When the words still point to the same URL, the GitHub checker reports each
+When the words still point to the same URL, the checker reports each
 gap separately. Two consecutive unlinked newlines form one gap. Positions
 count Unicode code points from zero. The end position is exclusive.
 If a word lost its link or the last line points elsewhere, inspect the full
 list of missing and extra ranges.
 
-For your own exports, substitute their paths in the second command. If the
+For your own exports, replace both sample paths in that command. If the
 report names `Draft.js to Tiptap`, look at the link mark on the break in the
 exported JSON before changing the importer. If you intended two separate links,
 leave the break unmarked. Keep the files private.
