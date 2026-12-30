@@ -8,6 +8,11 @@ If the address was already wrong in Draft.js, both files can agree. You can also
 
 ## Try the three cases
 
+[Watch the 30-second link check](https://veniameen.github.io/gotipe-react-markdown-example/route-a.mp4) · [English captions](https://veniameen.github.io/gotipe-react-markdown-example/route-a.vtt)
+
+The map follows the saved address behind “route A” in each sample. The checker never opens those URLs.
+Both the missing link and the changed address are already in the Tiptap files. The animation was made with AI assistance.
+
 [Download the offline link checker](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0ea0715d75f4873907841310f2ee863a568b7558/gotipe-link-check.zip) and verify its
 [SHA-256 checksum](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0ea0715d75f4873907841310f2ee863a568b7558/gotipe-link-check.zip.sha256). Extract it and open a terminal in
 `gotipe-link-check`. With Node.js 24 you can disconnect and run `node demo.mjs`.
