@@ -1,0 +1,13 @@
+{
+  "type": "doc",
+  "content": [{
+    "type": "paragraph",
+    "content": [
+      { "type": "text", "text": "🚀 Compare " },
+      { "type": "text", "text": "spec", "marks": [{ "type": "link", "attrs": { "href": "https://example.org/v1" } }] },
+      { "type": "text", "text": " with " },
+      { "type": "text", "text": "spec", "marks": [{ "type": "link", "attrs": { "href": "https://example.org/v2" } }] },
+      { "type": "text", "text": "." }
+    ]
+  }]
+}

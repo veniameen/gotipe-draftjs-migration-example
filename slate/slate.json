@@ -1,0 +1,12 @@
+[
+  {
+    "type": "paragraph",
+    "children": [
+      { "text": "🚀 Compare " },
+      { "type": "link", "url": "https://example.org/v1", "children": [{ "text": "spec" }] },
+      { "text": " with " },
+      { "type": "link", "url": "https://example.org/v2", "children": [{ "text": "spec" }] },
+      { "text": "." }
+    ]
+  }
+]

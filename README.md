@@ -6,6 +6,8 @@ This Node.js example checks a Draft.js raw export against a Tiptap JSON file you
 
 If the address was already wrong in Draft.js, both files can agree. You can also [check one link against an address you trust](#check-one-link-against-an-address-you-trust).
 
+Starting with Slate? [Compare two links with the same label](slate/README.md) using one paragraph from each export. This separate check uses UTF-16 offsets.
+
 ## Try the three cases
 
 [Watch the 30-second link check](https://veniameen.github.io/gotipe-react-markdown-example/route-a.mp4) · [English captions](https://veniameen.github.io/gotipe-react-markdown-example/route-a.vtt)
