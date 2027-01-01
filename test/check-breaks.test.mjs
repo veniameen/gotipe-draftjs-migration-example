@@ -25,6 +25,39 @@ function cannotCheck(r) {
   assert.match(r.stderr, /^Cannot check\. Verify the setup, UTF-8 JSON \(up to 1 MiB\), flat paragraphs and explicit line breaks\.\n$/);
 }
 
+function expectBlockHint(r) {
+  assert.equal(r.status, 2);
+  assert.equal(r.stdout, "");
+  assert.equal(r.stderr,
+    "Cannot check the whole document. It contains blocks other than paragraphs.\n" +
+    "Append --list to find top-level paragraphs with breaks. Replace --list with --block N to check one listed paragraph.\n");
+}
+
+test("standalone help needs no file, project dependencies or offline bundle", t => {
+  const path = local(t);
+  const folder = join(path, "..");
+  copyFileSync(join(root, "check-breaks.mjs"), join(folder, "check-breaks.mjs"));
+  const r = run(["--help"], folder);
+  assert.equal(r.status, 0);
+  assert.equal(r.stderr, "");
+  assert.match(r.stdout, /node check-breaks\.mjs export\.json --list/);
+  assert.match(r.stdout, /node check-breaks\.mjs export\.json --block N/);
+  assert.match(r.stdout, /one top-level paragraph/);
+  assert.match(r.stdout, /README\.md/);
+  assert.doesNotMatch(r.stdout, /private|https?:/);
+});
+
+test("a whole article suggests checking a paragraph without echoing input", t => {
+  expectBlockHint(run([file("article")]));
+  const path = local(t);
+  for (const type of ["heading", "bulletList"]) {
+    const doc = read("lines");
+    doc.content.push({ type });
+    writeFileSync(path, JSON.stringify(doc));
+    expectBlockHint(run([path]));
+  }
+});
+
 for (const [fixture, status, source] of [
   ["lines", 0, "linked"],
   ["gap", 1, "gap between matching links"],
@@ -102,7 +135,7 @@ test("reject unsupported input even alongside a genuine linked break", t => {
   const br = { type: "hardBreak" };
   const paragraph = content => ({ type: "paragraph", content });
   for (const block of [
-    { type: "paragraph", attrs: { id: "private" } }, { type: "heading" }, { type: "bulletList" },
+    { type: "paragraph", attrs: { id: "private" } },
     paragraph([br, text]), paragraph([text, br]), paragraph([text, br, br, text]),
     paragraph([{ type: "image" }]), paragraph([{ ...text, text: "a\nb" }]),
     paragraph([{ ...text, marks: [link, link] }]), paragraph([{ ...text, marks: null }]),
@@ -133,7 +166,7 @@ test("file, parser, setup and usage failures omit paths and data", t => {
   }
   copyFileSync(join(root, "check-breaks.mjs"), join(folder, "check-breaks.mjs"));
   cannotCheck(run([file("lines")], folder));
-  for (const args of [[], [path, path], ["--private"]]) {
+  for (const args of [[], [path, path], ["--private"], ["--help", path], [path, "--help"]]) {
     const r = run(args);
     assert.equal(r.status, 2);
     assert.equal(r.stdout, "");
@@ -174,7 +207,7 @@ test("list only direct paragraph breaks and inspect a link after a heading", t =
   const path = local(t);
   const input = JSON.stringify(mixedExport());
   writeFileSync(path, input);
-  cannotCheck(run([path]));
+  expectBlockHint(run([path]));
   checkOutput([path, "--list"], 0, {
     status: "LIST", totalBlocks: 3, candidates: [{ block: 2, breaks: 1 }],
   });
@@ -212,6 +245,7 @@ test("listing an export with only nested breaks returns an empty inventory", t =
   const doc = mixedExport();
   doc.content[1] = { type: "paragraph", content: [{ type: "text", text: "private" }] };
   writeFileSync(path, JSON.stringify(doc));
+  cannotCheck(run([path]));
   checkOutput([path, "--list"], 0, { status: "LIST", totalBlocks: 3, candidates: [] });
 });
 
@@ -223,6 +257,7 @@ test("both scoped commands validate the envelope and sibling types before report
     ...[null, {}, { type: "" }, { type: 1 }].map(node => ({ ...doc, content: [...doc.content, node] })),
   ]) {
     writeFileSync(path, JSON.stringify(bad));
+    cannotCheck(run([path]));
     cannotCheck(run([path, "--list"]));
     cannotCheck(run([path, "--block", "2"]));
   }

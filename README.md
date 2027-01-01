@@ -48,7 +48,7 @@ Each Tiptap file passes GoTipe validation without an import warning. Once the li
 
 A link on “North” and a link on “Pier” can share an address while the break between them has no link. To find out where that happened, compare the saved Tiptap marks with a GoTipe headless editor's readback.
 
-[Download the Tiptap break checker](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/848988a5b7b1ba7a9707039c6a6faacfd3cbdea7/gotipe-tiptap-breaks.zip) and verify its [SHA-256 checksum](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/848988a5b7b1ba7a9707039c6a6faacfd3cbdea7/gotipe-tiptap-breaks.zip.sha256). Extract it, open a terminal in `gotipe-tiptap-breaks` and use Node.js 24. The ZIP runs offline without npm. In this repository the same commands work after `npm ci --ignore-scripts`.
+[Download the Tiptap break checker](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0c030a11b36b4e445725d0bcfcc9b25a9083268a/gotipe-tiptap-breaks.zip) and verify its [SHA-256 checksum](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0c030a11b36b4e445725d0bcfcc9b25a9083268a/gotipe-tiptap-breaks.zip.sha256). Extract it, open a terminal in `gotipe-tiptap-breaks` and use Node.js 24. The ZIP runs offline without npm. In this repository the same commands work after `npm ci --ignore-scripts`.
 
 ```sh
 node check-breaks.mjs fixtures/tiptap-lines.json
@@ -58,7 +58,12 @@ node check-breaks.mjs fixtures/tiptap-unlinked.json
 
 All three files have the same words. The first returns `MATCH` at offset 11. The second reports `gap between matching links` in the **source**. The third has no links at all. Both return `REVIEW` and exit with 1 on purpose. In each sample `imported: unchanged` means GoTipe read back what the file supplied.
 
-For your own check, save the output of Tiptap's `editor.getJSON()` as a UTF-8 JSON file outside the repository. Pass a local copy, for example `node check-breaks.mjs ../tiptap.json`. No Draft.js export is needed. The checker reads the file locally, never follows the links and prints positions and fixed labels. It omits paths, text and URLs even on errors. Keep your file and report private.
+Save the output of Tiptap's `editor.getJSON()` as a UTF-8 JSON file outside the repository. No Draft.js export is needed.
+
+- **Only paragraphs?** Run `node check-breaks.mjs ../tiptap.json` to check the whole document.
+- **Headings or lists too?** Run `node check-breaks.mjs ../tiptap.json --list`. Pick a listed block number and replace `--list` with `--block N`, substituting that number for `N`. This checks only that top-level paragraph. Nested paragraphs are skipped.
+
+Run `node check-breaks.mjs --help` to see the commands without opening a file. The checker reads the file locally, never follows the links and prints positions and fixed labels. It omits paths, text and URLs even on errors. Keep your file and report private.
 
 - **0 · MATCH** means at least one link spans a break, the paragraph text and every link range and exact `href` survived, and no suspicious break was found. `crossing` counts breaks with the same link on both sides and on the break itself.
 - **1 · REVIEW** also covers a link on a break without matching neighbors, or changes anywhere in the links. `lost`, `added` or `different target` under `imported` indicates a change at the break during import and readback. A gap in the input can be intentional.
@@ -82,7 +87,7 @@ Replace the sample path with a copy of your own Tiptap export. Count from 1 in t
 
 `--block N` imports the selected paragraph in isolation. The report gives the original block number and the total block count under `scope`. The usual paragraph and mark restrictions apply to the selected block. Other blocks are outside the comparison. A match for one paragraph tells you nothing about the rest of the document. Omit both flags to check an entire flat document.
 
-[Report a result or ask for help](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml) on GitHub. State whether you tried a sample or your own file and where the link first differed. Issues are public. Keep exports, paths, URLs and text private.
+[Report a result or ask for help](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml) on GitHub. If you choose to reply, say whether you checked a sample or your own export, one paragraph or the whole file, and whether the link survived or where it first differed. Issues are public. Keep exports, paths, URLs and text private.
 
 ## Check two files locally
 

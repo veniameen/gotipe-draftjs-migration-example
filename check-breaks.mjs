@@ -181,6 +181,14 @@ async function inspectBlock(blocks, block) {
 }
 
 async function main(args) {
+  if (args.length === 1 && args[0] === "--help") {
+    console.log("Check links across explicit line breaks in a local Tiptap export.");
+    console.log("  node check-breaks.mjs export.json            Check a document of flat paragraphs.");
+    console.log("  node check-breaks.mjs export.json --list     List top-level paragraphs with breaks.");
+    console.log("  node check-breaks.mjs export.json --block N  Check one top-level paragraph using its listed number.");
+    console.log("Use a UTF-8 JSON file up to 1 MiB. See README.md for examples and optional feedback.");
+    return 0;
+  }
   const [path, option, number] = args;
   const list = args.length === 2 && option === "--list";
   const select = args.length === 3 && option === "--block" &&
@@ -191,11 +199,17 @@ async function main(args) {
   }
   try {
     const doc = await readJson(path);
+    const blocks = topLevel(doc);
     if (list) {
-      console.log(JSON.stringify(listCandidates(topLevel(doc)), null, 2));
+      console.log(JSON.stringify(listCandidates(blocks), null, 2));
       return 0;
     }
-    const report = select ? await inspectBlock(topLevel(doc), Number(number)) : await inspect(doc);
+    if (!select && blocks.some(block => block.type !== "paragraph") && listCandidates(blocks).candidates.length) {
+      console.error("Cannot check the whole document. It contains blocks other than paragraphs.");
+      console.error("Append --list to find top-level paragraphs with breaks. Replace --list with --block N to check one listed paragraph.");
+      return 2;
+    }
+    const report = select ? await inspectBlock(blocks, Number(number)) : await inspect(doc);
     console.log(JSON.stringify(report, null, 2));
     return report.status === "MATCH" ? 0 : 1;
   } catch {
