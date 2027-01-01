@@ -11,6 +11,8 @@ Use Node.js 24. Choose the archive for the files you have, verify the checksum a
 
 To check a saved Tiptap file for links across line breaks, run `node check-breaks.mjs ../tiptap.json` inside `gotipe-tiptap-breaks`. Use flat paragraphs with explicit breaks between text nodes. The command keeps text, addresses and paths out of its report.
 
+For a document with headings, run `node check-breaks.mjs ../article.json --list`. This lists top-level paragraphs containing a line break. Use a block number from the list in `node check-breaks.mjs ../article.json --block 2`. Only that paragraph is compared. Try `fixtures/tiptap-article.json` first. The break in block 2 has a link. Block 3 has a gap in its source.
+
 For other checks, use `node check.mjs draft.json tiptap.json` in the link checker, or `node audit.mjs tiptap.json` in the import audit. The audit prints file paths. Keep files and output private.
 
 All four archives bundle GoTipe core 0.1.7, Markdown 0.1.4 and migration 0.1.2 under MIT. This importer preserves marks on line breaks. The checker compares existing exports. It cannot generate a Tiptap export from Draft.js.
