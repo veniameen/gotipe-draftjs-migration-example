@@ -6,7 +6,7 @@ This Node.js example checks a Draft.js raw export against a Tiptap JSON file you
 
 If the address was already wrong in Draft.js, both files can agree. You can also [check one link against an address you trust](#check-one-link-against-an-address-you-trust).
 
-Have only Tiptap JSON? [Check the link across a line break](#does-a-link-survive-shiftenter) offline with one file.
+Have only Tiptap JSON? [Check the link across a line break](#does-a-link-survive-shiftenter) offline with one file. If it contains headings or lists, [pick a paragraph by block number](#check-one-paragraph-below-a-heading).
 
 Starting with Slate? [Compare two links with the same label](slate/README.md) using one paragraph from each export. This separate check uses UTF-16 offsets.
 
@@ -48,7 +48,7 @@ Each Tiptap file passes GoTipe validation without an import warning. Once the li
 
 A link on “North” and a link on “Pier” can share an address while the break between them has no link. To find out where that happened, compare the saved Tiptap marks with a GoTipe headless editor's readback.
 
-[Download the Tiptap break checker](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/cf0d64f199c5dbda70c6d317eb6a117747bdf7c9/gotipe-tiptap-breaks.zip) and verify its [SHA-256 checksum](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/cf0d64f199c5dbda70c6d317eb6a117747bdf7c9/gotipe-tiptap-breaks.zip.sha256). Extract it, open a terminal in `gotipe-tiptap-breaks` and use Node.js 24. The ZIP runs offline without npm. In this repository the same commands work after `npm ci --ignore-scripts`.
+[Download the Tiptap break checker](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/848988a5b7b1ba7a9707039c6a6faacfd3cbdea7/gotipe-tiptap-breaks.zip) and verify its [SHA-256 checksum](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/848988a5b7b1ba7a9707039c6a6faacfd3cbdea7/gotipe-tiptap-breaks.zip.sha256). Extract it, open a terminal in `gotipe-tiptap-breaks` and use Node.js 24. The ZIP runs offline without npm. In this repository the same commands work after `npm ci --ignore-scripts`.
 
 ```sh
 node check-breaks.mjs fixtures/tiptap-lines.json
@@ -65,6 +65,24 @@ For your own check, save the output of Tiptap's `editor.getJSON()` as a UTF-8 JS
 - **2 · Cannot check** means setup, input, import or validation failed, or changed text made exact comparison impossible. No migration verdict is available.
 
 Paragraphs start at 1. Offsets count Unicode code points from 0 within a paragraph. A break and the compass emoji each count as one. Use one standard Tiptap document up to 1 MiB with unique JSON keys, flat paragraphs, text and at least one explicit `hardBreak` or `hard_break` between text nodes. No leading, trailing or consecutive breaks, embedded newlines, block attributes or custom fields. The supported marks are `bold`, `italic` and `link` with a nonblank `href` and optional `target`, `rel`, `class` and `title`. Only text and link ranges and destinations are compared. Check styling, other attributes and the intended destination separately.
+
+### Check one paragraph below a heading
+
+The two paragraphs in `fixtures/tiptap-article.json` look alike. A heading takes the first slot. Which link spans the break between “North” and “Pier”?
+
+```sh
+node check-breaks.mjs fixtures/tiptap-article.json --list
+node check-breaks.mjs fixtures/tiptap-article.json --block 2
+node check-breaks.mjs fixtures/tiptap-article.json --block 3
+```
+
+The list shows blocks 2 and 3. Block 2 gives `MATCH`. Block 3 gives `REVIEW` and exits with 1. Its source already has a gap. Both reports show the break at offset 11.
+
+Replace the sample path with a copy of your own Tiptap export. Count from 1 in the document’s top-level `content` array, including headings and lists. `--list` shows paragraphs that contain a direct break and how many such breaks each has. It skips nested paragraphs. A successful listing only locates candidates.
+
+`--block N` imports the selected paragraph in isolation. The report gives the original block number and the total block count under `scope`. The usual paragraph and mark restrictions apply to the selected block. Other blocks are outside the comparison. A match for one paragraph tells you nothing about the rest of the document. Omit both flags to check an entire flat document.
+
+[Report a result or ask for help](https://github.com/veniameen/gotipe/issues/new?template=integration_help.yml) on GitHub. State whether you tried a sample or your own file and where the link first differed. Issues are public. Keep exports, paths, URLs and text private.
 
 ## Check two files locally
 

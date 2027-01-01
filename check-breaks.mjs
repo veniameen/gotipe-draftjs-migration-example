@@ -59,11 +59,33 @@ function checkMarks(marks = []) {
   }
 }
 
-function checkShape(doc) {
+function topLevel(doc) {
   only(doc, ["type", "content"]);
   requireInput(doc.type === "doc" && Array.isArray(doc.content) && doc.content.length);
+  for (const node of doc.content) {
+    requireInput(typeof node?.type === "string" && node.type.trim().length > 0);
+  }
+  return doc.content;
+}
+
+function isBreak(node) {
+  return node?.type === "hardBreak" || node?.type === "hard_break";
+}
+
+// Inventory only. A candidate still has to pass every shape and import check.
+function listCandidates(blocks) {
+  const candidates = [];
+  for (const [index, node] of blocks.entries()) {
+    if (node.type !== "paragraph" || !Array.isArray(node.content)) continue;
+    const count = node.content.filter(isBreak).length;
+    if (count) candidates.push({ block: index + 1, breaks: count });
+  }
+  return { status: "LIST", totalBlocks: blocks.length, candidates };
+}
+
+function checkShape(doc) {
   let breaks = 0;
-  for (const paragraph of doc.content) {
+  for (const paragraph of topLevel(doc)) {
     only(paragraph, ["type", "content"]);
     requireInput(paragraph.type === "paragraph");
     if (paragraph.content === undefined) continue;
@@ -75,7 +97,7 @@ function checkShape(doc) {
         requireInput(typeof part.text === "string" && !/[\r\n]/u.test(part.text));
       } else {
         only(part, ["type", "marks"]);
-        requireInput(part.type === "hardBreak" || part.type === "hard_break");
+        requireInput(isBreak(part));
         requireInput(paragraph.content[index - 1]?.type === "text");
         requireInput(paragraph.content[index + 1]?.type === "text");
         breaks++;
@@ -138,13 +160,42 @@ async function inspect(source) {
   }
 }
 
+export function reportBlock(report, block, totalBlocks) {
+  // The importer saw one paragraph. Preserve its address in the original file.
+  const locate = ({ paragraph, ...detail }) => {
+    requireInput(paragraph === 1);
+    return { block, ...detail };
+  };
+  return {
+    scope: { block, totalBlocks },
+    ...report,
+    breaks: report.breaks.map(locate),
+    differences: report.differences.map(locate),
+  };
+}
+
+async function inspectBlock(blocks, block) {
+  requireInput(block <= blocks.length);
+  const report = await inspect({ type: "doc", content: [blocks[block - 1]] });
+  return reportBlock(report, block, blocks.length);
+}
+
 async function main(args) {
-  if (args.length !== 1 || args[0].startsWith("--")) {
+  const [path, option, number] = args;
+  const list = args.length === 2 && option === "--list";
+  const select = args.length === 3 && option === "--block" &&
+    /^[1-9][0-9]*$/.test(number) && Number.isSafeInteger(Number(number));
+  if (!path || path.startsWith("--") || (args.length !== 1 && !list && !select)) {
     console.error("Supply one local Tiptap JSON file.");
     return 2;
   }
   try {
-    const report = await inspect(await readJson(args[0]));
+    const doc = await readJson(path);
+    if (list) {
+      console.log(JSON.stringify(listCandidates(topLevel(doc)), null, 2));
+      return 0;
+    }
+    const report = select ? await inspectBlock(topLevel(doc), Number(number)) : await inspect(doc);
     console.log(JSON.stringify(report, null, 2));
     return report.status === "MATCH" ? 0 : 1;
   } catch {

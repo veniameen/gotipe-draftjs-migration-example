@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { inspectBreaks } from "../check-breaks.mjs";
+import { inspectBreaks, reportBlock } from "../check-breaks.mjs";
 import { tiptapParagraphs } from "../links.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -135,6 +135,108 @@ test("file, parser, setup and usage failures omit paths and data", t => {
   cannotCheck(run([file("lines")], folder));
   for (const args of [[], [path, path], ["--private"]]) {
     const r = run(args);
+    assert.equal(r.status, 2);
+    assert.equal(r.stdout, "");
+    assert.equal(r.stderr, "Supply one local Tiptap JSON file.\n");
+  }
+});
+
+function mixedExport() {
+  const title = { type: "heading", attrs: { level: 2 }, content: [{ type: "text", text: "private" }] };
+  const nested = { type: "listItem", content: read("gap").content };
+  return { type: "doc", content: [title, read("lines").content[0], { type: "bulletList", content: [nested] }] };
+}
+
+test("a simulated link change reports its original block for every difference", () => {
+  const report = {
+    status: "REVIEW", crossing: 1,
+    breaks: [{ paragraph: 1, offset: 11, source: "linked", imported: "lost" }],
+    differences: [{ paragraph: 1, issue: "missing link", start: 6, end: 16 }],
+  };
+  assert.deepEqual(reportBlock(report, 4, 6), {
+    status: "REVIEW", crossing: 1, scope: { block: 4, totalBlocks: 6 },
+    breaks: [{ block: 4, offset: 11, source: "linked", imported: "lost" }],
+    differences: [{ block: 4, issue: "missing link", start: 6, end: 16 }],
+  });
+  assert.equal(report.differences[0].paragraph, 1);
+  assert.throws(() => reportBlock({ ...report, differences: [{ paragraph: 2 }] }, 4, 6));
+});
+
+function checkOutput(args, status, expected) {
+  const r = run(args);
+  assert.equal(r.status, status);
+  assert.equal(r.stderr, "");
+  assert.doesNotMatch(r.stdout, /private|North|https:|example\.org/);
+  assert.deepEqual(JSON.parse(r.stdout), expected);
+}
+
+test("list only direct paragraph breaks and inspect a link after a heading", t => {
+  const path = local(t);
+  const input = JSON.stringify(mixedExport());
+  writeFileSync(path, input);
+  cannotCheck(run([path]));
+  checkOutput([path, "--list"], 0, {
+    status: "LIST", totalBlocks: 3, candidates: [{ block: 2, breaks: 1 }],
+  });
+  checkOutput([path, "--block", "2"], 0, {
+    status: "MATCH", scope: { block: 2, totalBlocks: 3 }, crossing: 1,
+    breaks: [{ block: 2, offset: 11, source: "linked", imported: "unchanged" }],
+    differences: [],
+  });
+  assert.equal(readFileSync(path, "utf8"), input);
+});
+
+test("list both break spellings in document order without promising a valid import", t => {
+  const path = local(t);
+  const doc = mixedExport();
+  const unsupported = doc.content[1];
+  unsupported.attrs = { id: "private" };
+  unsupported.content.push({ type: "hard_break" }, { type: "text", text: "private" });
+  const gap = read("gap").content[0];
+  gap.content[2].type = "hard_break";
+  doc.content.push({ type: "paragraph" }, gap);
+  writeFileSync(path, JSON.stringify(doc));
+  checkOutput([path, "--list"], 0, {
+    status: "LIST", totalBlocks: 5, candidates: [{ block: 2, breaks: 2 }, { block: 5, breaks: 1 }],
+  });
+  checkOutput([path, "--block", "5"], 1, {
+    status: "REVIEW", scope: { block: 5, totalBlocks: 5 }, crossing: 0,
+    breaks: [{ block: 5, offset: 11, source: "gap between matching links", imported: "unchanged" }],
+    differences: [],
+  });
+  for (const index of ["1", "2", "3", "4", "6"]) cannotCheck(run([path, "--block", index]));
+});
+
+test("listing an export with only nested breaks returns an empty inventory", t => {
+  const path = local(t);
+  const doc = mixedExport();
+  doc.content[1] = { type: "paragraph", content: [{ type: "text", text: "private" }] };
+  writeFileSync(path, JSON.stringify(doc));
+  checkOutput([path, "--list"], 0, { status: "LIST", totalBlocks: 3, candidates: [] });
+});
+
+test("both scoped commands validate the envelope and sibling types before reporting", t => {
+  const path = local(t);
+  const doc = mixedExport();
+  for (const bad of [
+    { ...doc, type: "private" }, { ...doc, attrs: {} }, { type: "doc", content: [] },
+    ...[null, {}, { type: "" }, { type: 1 }].map(node => ({ ...doc, content: [...doc.content, node] })),
+  ]) {
+    writeFileSync(path, JSON.stringify(bad));
+    cannotCheck(run([path, "--list"]));
+    cannotCheck(run([path, "--block", "2"]));
+  }
+});
+
+test("reject missing, unsafe and noncanonical selectors without disclosing arguments", t => {
+  const path = local(t);
+  writeFileSync(path, JSON.stringify(mixedExport()));
+  const bad = ["0", "-1", "+2", "02", " 2", "2.0", "2e0", "2private", "9007199254740992"];
+  for (const args of [
+    ["--block"], ["--list", "private"], ["--block", "2", "--list"],
+    ...bad.map(number => ["--block", number]),
+  ]) {
+    const r = run([path, ...args]);
     assert.equal(r.status, 2);
     assert.equal(r.stdout, "");
     assert.equal(r.stderr, "Supply one local Tiptap JSON file.\n");
