@@ -6,6 +6,8 @@ This Node.js example checks a Draft.js raw export against a Tiptap JSON file you
 
 If the address was already wrong in Draft.js, both files can agree. You can also [check one link against an address you trust](#check-one-link-against-an-address-you-trust).
 
+Have only Tiptap JSON? [Check the link across a line break](#does-a-link-survive-shiftenter) offline with one file.
+
 Starting with Slate? [Compare two links with the same label](slate/README.md) using one paragraph from each export. This separate check uses UTF-16 offsets.
 
 ## Try the three cases
@@ -22,7 +24,7 @@ The ZIP bundles GoTipe migration 0.1.2 and works without npm.
 
 `kept`, `lost` and `changed` are the samples. To check your own copies,
 run `node check.mjs draft.json tiptap.json` with the paths to both files.
-If all you have is Tiptap JSON, use the [separate import audit](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0ea0715d75f4873907841310f2ee863a568b7558/gotipe-tiptap-audit.zip)
+For a broader report on Tiptap attributes and unsupported nodes, use the [separate import audit](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0ea0715d75f4873907841310f2ee863a568b7558/gotipe-tiptap-audit.zip)
 ([SHA-256](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/0ea0715d75f4873907841310f2ee863a568b7558/gotipe-tiptap-audit.zip.sha256)). In that folder, run `node audit.mjs tiptap.json`.
 Keep the output local. It includes the file path.
 
@@ -41,6 +43,28 @@ npm run demo
 | [changed.json](fixtures/changed.json) | Targets route B | REVIEW, different target |
 
 Each Tiptap file passes GoTipe validation without an import warning. Once the link has gone missing, a valid paragraph of plain text gives the importer no reason to complain. The [original Draft.js export](fixtures/draft.json) supplies the missing evidence.
+
+## Does a link survive Shift+Enter?
+
+A link on “North” and a link on “Pier” can share an address while the break between them has no link. To find out where that happened, compare the saved Tiptap marks with a GoTipe headless editor's readback.
+
+[Download the Tiptap break checker](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/cf0d64f199c5dbda70c6d317eb6a117747bdf7c9/gotipe-tiptap-breaks.zip) and verify its [SHA-256 checksum](https://raw.githubusercontent.com/veniameen/gotipe-draftjs-migration-example/cf0d64f199c5dbda70c6d317eb6a117747bdf7c9/gotipe-tiptap-breaks.zip.sha256). Extract it, open a terminal in `gotipe-tiptap-breaks` and use Node.js 24. The ZIP runs offline without npm. In this repository the same commands work after `npm ci --ignore-scripts`.
+
+```sh
+node check-breaks.mjs fixtures/tiptap-lines.json
+node check-breaks.mjs fixtures/tiptap-gap.json
+node check-breaks.mjs fixtures/tiptap-unlinked.json
+```
+
+All three files have the same words. The first returns `MATCH` at offset 11. The second reports `gap between matching links` in the **source**. The third has no links at all. Both return `REVIEW` and exit with 1 on purpose. In each sample `imported: unchanged` means GoTipe read back what the file supplied.
+
+For your own check, save the output of Tiptap's `editor.getJSON()` as a UTF-8 JSON file outside the repository. Pass a local copy, for example `node check-breaks.mjs ../tiptap.json`. No Draft.js export is needed. The checker reads the file locally, never follows the links and prints positions and fixed labels. It omits paths, text and URLs even on errors. Keep your file and report private.
+
+- **0 · MATCH** means at least one link spans a break, the paragraph text and every link range and exact `href` survived, and no suspicious break was found. `crossing` counts breaks with the same link on both sides and on the break itself.
+- **1 · REVIEW** also covers a link on a break without matching neighbors, or changes anywhere in the links. `lost`, `added` or `different target` under `imported` indicates a change at the break during import and readback. A gap in the input can be intentional.
+- **2 · Cannot check** means setup, input, import or validation failed, or changed text made exact comparison impossible. No migration verdict is available.
+
+Paragraphs start at 1. Offsets count Unicode code points from 0 within a paragraph. A break and the compass emoji each count as one. Use one standard Tiptap document up to 1 MiB with unique JSON keys, flat paragraphs, text and at least one explicit `hardBreak` or `hard_break` between text nodes. No leading, trailing or consecutive breaks, embedded newlines, block attributes or custom fields. The supported marks are `bold`, `italic` and `link` with a nonblank `href` and optional `target`, `rel`, `class` and `title`. Only text and link ranges and destinations are compared. Check styling, other attributes and the intended destination separately.
 
 ## Check two files locally
 

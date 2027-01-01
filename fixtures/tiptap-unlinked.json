@@ -1,0 +1,29 @@
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "type": "text",
+          "text": "🧭 See "
+        },
+        {
+          "type": "text",
+          "text": "North"
+        },
+        {
+          "type": "hardBreak"
+        },
+        {
+          "type": "text",
+          "text": "Pier"
+        },
+        {
+          "type": "text",
+          "text": " before Friday."
+        }
+      ]
+    }
+  ]
+}
